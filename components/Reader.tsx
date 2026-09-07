@@ -508,6 +508,9 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
           <span className={styles.topBarBook}>{title}</span>
           <span className={styles.topBarAuthor}>{author}</span>
         </div>
+        <span className={styles.topBarPage} aria-live="polite">
+          {currentPage + 1} / {manifest.pageCount}
+        </span>
         <button
           type="button"
           className={styles.searchToggle}

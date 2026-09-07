@@ -87,6 +87,15 @@
   text-overflow: ellipsis;
 }
 
+.topBarPage {
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--viewer-muted);
+  white-space: nowrap;
+  padding: 0 0.25rem;
+}
+
 .searchToggle {
   flex-shrink: 0;
   display: flex;
