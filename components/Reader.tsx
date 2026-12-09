@@ -140,6 +140,8 @@ const VIEWER_STRINGS = {
     page: "Page",
     searchLoading: "Loading the book's text…",
     pageTextLabel: "Text of the current page",
+    showContents: "Show contents",
+    hideContents: "Hide contents",
   },
   he: {
     loading: "מכין עמודים…",
@@ -162,6 +164,8 @@ const VIEWER_STRINGS = {
     page: "עמוד",
     searchLoading: "טוען את טקסט הספר…",
     pageTextLabel: "הטקסט של העמוד הנוכחי",
+    showContents: "הצגת תוכן העניינים",
+    hideContents: "הסתרת תוכן העניינים",
   },
   ru: {
     loading: "Подготовка страниц…",
@@ -184,10 +188,17 @@ const VIEWER_STRINGS = {
     page: "Стр.",
     searchLoading: "Загрузка текста книги…",
     pageTextLabel: "Текст текущей страницы",
+    showContents: "Показать содержание",
+    hideContents: "Скрыть содержание",
   },
 } as const;
 
-type Panel = "toc" | "thumbnails" | "search" | null;
+type Panel = "thumbnails" | "search" | null;
+
+// Below this width the contents panel overlays the book instead of sitting
+// beside it, and starts closed.
+const TOC_DOCK_MIN_WIDTH = 1000;
+const TOC_OPEN_KEY = "reader:toc-open";
 
 export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: ReaderProps) {
   const t = useMemo(() => VIEWER_STRINGS[readUiLocale()] ?? VIEWER_STRINGS.en, []);
@@ -201,6 +212,7 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [pageText, setPageText] = useState<string[] | null>(null);
+  const [tocOpen, setTocOpen] = useState(false);
   const pageTextRequestedRef = useRef(false);
 
   const flipBookRef = useRef<HTMLFlipBook | null>(null);
@@ -269,6 +281,38 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   useEffect(() => {
     if (openPanel === "search") loadPageText();
   }, [openPanel, loadPageText]);
+
+  // Contents panel: docked beside the book on the side the book starts from
+  // (right for Hebrew, left for English/Russian). Its open/closed choice is
+  // remembered; with no saved choice it starts open on wide screens only.
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(TOC_OPEN_KEY);
+      setTocOpen(saved !== null ? saved === "1" : window.innerWidth >= TOC_DOCK_MIN_WIDTH);
+    } catch {
+      setTocOpen(window.innerWidth >= TOC_DOCK_MIN_WIDTH);
+    }
+  }, []);
+
+  const setTocOpenAndSave = useCallback((open: boolean) => {
+    setTocOpen(open);
+    // Only a docked (wide-screen) choice is remembered; the narrow overlay
+    // is always closed by default.
+    if (window.innerWidth >= TOC_DOCK_MIN_WIDTH) {
+      try {
+        window.localStorage.setItem(TOC_OPEN_KEY, open ? "1" : "0");
+      } catch {
+        // Storage can be unavailable (privacy modes); the choice just isn't kept.
+      }
+    }
+  }, []);
+
+  // The flipbook sizes itself from its container only on window resize, so
+  // nudge it once the dock has finished opening or closing.
+  useEffect(() => {
+    const timer = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 260);
+    return () => window.clearTimeout(timer);
+  }, [tocOpen]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -509,6 +553,22 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   const zoom = ZOOM_STEPS[zoomIndex];
   const hasToc = Boolean(toc && toc.length > 0);
 
+  // The chapter the current page belongs to: the last chapter starting at or
+  // before it.
+  const currentChapter = useMemo(() => {
+    if (!manifest || !toc) return null;
+    let found: string | null = null;
+    let foundPage = -1;
+    for (const entry of toc) {
+      const page = manifest.chapterPages[entry.anchor];
+      if (page !== undefined && page <= currentPage && page >= foundPage) {
+        found = entry.anchor;
+        foundPage = page;
+      }
+    }
+    return found;
+  }, [manifest, toc, currentPage]);
+
   const searchResults = useMemo(() => {
     if (!pageText || searchQuery.trim().length < 2) return [];
     const needle = searchQuery.trim().toLowerCase();
@@ -560,7 +620,20 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
       dir="ltr"
       onKeyDown={handleWrapperKeyDown}
     >
-      <div className={styles.topBar}>
+      <div className={styles.topBar} data-dir={dir}>
+        {hasToc && (
+          <button
+            type="button"
+            className={styles.tocToggle}
+            onClick={() => setTocOpenAndSave(!tocOpen)}
+            aria-expanded={tocOpen}
+            aria-controls="reader-toc"
+            aria-label={tocOpen ? t.hideContents : t.showContents}
+          >
+            <ListIcon />
+            <span>{t.contents}</span>
+          </button>
+        )}
         <div className={styles.topBarTitle}>
           <span className={styles.topBarBook}>{title}</span>
           <span className={styles.topBarAuthor}>{author}</span>
@@ -579,7 +652,78 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
         </button>
       </div>
 
-      <div className={styles.stage}>
+      {/* dir={dir} on this row puts the contents panel on the side the book
+          opens from: right for RTL books, left for LTR. */}
+      <div className={styles.body} dir={dir}>
+        {hasToc && (
+          <>
+            {tocOpen && (
+              <button
+                type="button"
+                className={styles.tocBackdrop}
+                aria-label={t.hideContents}
+                onClick={() => setTocOpenAndSave(false)}
+              />
+            )}
+            <aside
+              id="reader-toc"
+              className={`${styles.tocDock} ${tocOpen ? styles.tocDockOpen : ""}`}
+              aria-label={t.contents}
+              inert={!tocOpen}
+            >
+              <div className={styles.tocDockInner}>
+                <div className={styles.sidePanelHeader}>
+                  <span>
+                    {t.contents} <span className={styles.tocCount}>{toc!.length}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTocOpenAndSave(false)}
+                    aria-label={t.hideContents}
+                    className={styles.tocCollapse}
+                  >
+                    {/* Points toward the edge the panel folds into. */}
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+                      <polyline
+                        points="8,4 14,10 8,16"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={styles.tocCollapseIcon}
+                      />
+                    </svg>
+                  </button>
+                </div>
+                <ol className={`${styles.tocList} ${styles.sidePanelBody}`}>
+                  {toc!.map((entry) => {
+                    const page = manifest.chapterPages[entry.anchor];
+                    return (
+                      <li key={entry.anchor}>
+                        <button
+                          type="button"
+                          className={styles.tocEntry}
+                          onClick={() => {
+                            if (page !== undefined) goToPage(page);
+                            if (window.innerWidth < TOC_DOCK_MIN_WIDTH) setTocOpen(false);
+                          }}
+                          aria-current={entry.anchor === currentChapter ? "true" : undefined}
+                        >
+                          <span>{entry.label}</span>
+                          {page !== undefined && (
+                            <span className={styles.tocPageNum}>{page + 1}</span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </aside>
+          </>
+        )}
+
+      <div className={styles.stage} dir="ltr">
         <button
           type="button"
           className={`${styles.edgeButton} ${styles.edgeButtonStart}`}
@@ -635,6 +779,8 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
         </button>
       </div>
 
+      </div>
+
       {/* The pages are images, so screen readers get their text here instead:
           visually hidden, in the book's own language and direction. Covers
           the current page and the one facing it in a two-page spread. */}
@@ -648,34 +794,6 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
               </p>
             ))}
         </section>
-      )}
-
-      {openPanel === "toc" && hasToc && (
-        <SidePanel title={t.contents} onClose={() => setOpenPanel(null)} closeLabel={t.close} dir={dir}>
-          <ol className={styles.tocList}>
-            {toc!.map((entry) => {
-              const page = manifest.chapterPages[entry.anchor];
-              return (
-                <li key={entry.anchor}>
-                  <button
-                    type="button"
-                    className={styles.tocEntry}
-                    onClick={() => {
-                      if (page !== undefined) goToPage(page);
-                      setOpenPanel(null);
-                    }}
-                    aria-current={page === currentPage ? "true" : undefined}
-                  >
-                    <span>{entry.label}</span>
-                    {page !== undefined && (
-                      <span className={styles.tocPageNum}>{page + 1}</span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-        </SidePanel>
       )}
 
       {openPanel === "search" && (
@@ -820,8 +938,9 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
           {hasToc && (
             <button
               type="button"
-              onClick={() => togglePanel("toc")}
-              aria-expanded={openPanel === "toc"}
+              onClick={() => setTocOpenAndSave(!tocOpen)}
+              aria-expanded={tocOpen}
+              aria-controls="reader-toc"
               aria-label={t.contents}
             >
               <ListIcon />

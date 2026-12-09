@@ -505,3 +505,129 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* ------------------------------------------------------- docked contents */
+
+/* The row holding the contents panel and the book. Its dir follows the
+   book, so the panel sits on the side the book opens from. */
+.body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.tocToggle {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 34px;
+  padding: 0 0.7rem;
+  border-radius: 6px;
+  border: 1px solid var(--viewer-border);
+  background: transparent;
+  color: var(--viewer-fg);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+/* Keep the contents button on the same side as the panel it opens. */
+.topBar[data-dir="rtl"] .tocToggle {
+  order: 10;
+}
+
+.tocToggle:hover,
+.tocToggle[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tocDock {
+  position: relative;
+  flex-shrink: 0;
+  width: 0;
+  overflow: hidden;
+  background: var(--viewer-bg-2);
+  border-inline-end: 1px solid transparent;
+  transition: width 240ms ease;
+}
+
+.tocDockOpen {
+  width: 300px;
+  border-inline-end-color: var(--viewer-border);
+}
+
+/* Fixed width, so the entries don't squeeze while the panel slides. */
+.tocDockInner {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+.tocCount {
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: var(--viewer-muted);
+  margin-inline-start: 0.35rem;
+}
+
+.tocCollapse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The chevron points toward the edge the panel folds into: right in an
+   RTL book, left in an LTR one. */
+.body[dir="ltr"] .tocCollapseIcon {
+  transform: scaleX(-1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.tocBackdrop {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tocDock {
+    transition: none;
+  }
+}
+
+/* Narrow screens: the panel overlays the book instead of pushing it. */
+@media (max-width: 999.98px) {
+  .tocDock {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 3;
+  }
+
+  .tocDockOpen {
+    width: min(320px, 85%);
+  }
+
+  .tocDockInner {
+    width: 100%;
+  }
+
+  .tocBackdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border: none;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.5);
+    cursor: pointer;
+  }
+
+  .tocToggle span {
+    display: none;
+  }
+}

@@ -298,3 +298,18 @@ export function getBookSource(slug: string, lang?: string): BookSource | null {
     rawBody: content.trim(),
   };
 }
+
+/**
+ * Page count of a book translation's generated flipbook (from
+ * public/book-pages/<slug>/<lang>/manifest.json), or null when its pages
+ * haven't been generated yet.
+ */
+export function getBookPageCount(slug: string, lang: string): number | null {
+  const manifestPath = path.join(process.cwd(), "public", "book-pages", slug, lang, "manifest.json");
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as { pageCount?: unknown };
+    return typeof manifest.pageCount === "number" ? manifest.pageCount : null;
+  } catch {
+    return null;
+  }
+}
