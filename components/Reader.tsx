@@ -14,6 +14,7 @@ import HTMLFlipBook from "react-pageflip";
 import styles from "./Reader.module.css";
 import { readReadingPosition, writeReadingPosition } from "@/lib/preferences";
 import { readUiLocale } from "@/lib/uiLocale";
+import { useClientValue } from "@/lib/useClientValue";
 import type { TocEntry } from "@/lib/books";
 
 interface ReaderProps {
@@ -210,6 +211,19 @@ type Panel = "thumbnails" | "search" | null;
 const TOC_DOCK_MIN_WIDTH = 1000;
 const TOC_OPEN_KEY = "reader:toc-open";
 
+// Contents panel: docked beside the book on the side the book starts from
+// (right for Hebrew, left for English/Russian). Its open/closed choice is
+// remembered; with no saved choice it starts open on wide screens only.
+function readSavedTocOpen(): boolean {
+  try {
+    const saved = window.localStorage.getItem(TOC_OPEN_KEY);
+    if (saved !== null) return saved === "1";
+  } catch {
+    // Storage can be unavailable (privacy modes).
+  }
+  return window.innerWidth >= TOC_DOCK_MIN_WIDTH;
+}
+
 export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: ReaderProps) {
   const t = useMemo(() => VIEWER_STRINGS[readUiLocale()] ?? VIEWER_STRINGS.en, []);
   const isRtl = dir === "rtl";
@@ -222,12 +236,17 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [pageText, setPageText] = useState<string[] | null>(null);
-  const [tocOpen, setTocOpen] = useState(false);
+  // null until the visitor opens or closes the panel; before that it follows
+  // the saved choice (or the screen width), read once the page is in the
+  // browser.
+  const [tocChoice, setTocOpen] = useState<boolean | null>(null);
+  const savedTocOpen = useClientValue(readSavedTocOpen, false);
+  const tocOpen = tocChoice ?? savedTocOpen;
   const [readerHeight, setReaderHeight] = useState<number | null>(null);
   const [bookWidth, setBookWidth] = useState<number | null>(null);
   const [isLandscape, setIsLandscape] = useState(true);
   const [isTurning, setIsTurning] = useState(false);
-  const [canFullscreen, setCanFullscreen] = useState(true);
+  const canFullscreen = useClientValue(() => Boolean(document.fullscreenEnabled), true);
   const pageTextRequestedRef = useRef(false);
 
   const flipBookRef = useRef<HTMLFlipBook | null>(null);
@@ -240,14 +259,10 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   // been through the offline page-image generation pass yet has no
   // manifest.json at all -- that 404 is expected for a freshly-added book,
   // not a bug, so it's surfaced as "not ready" rather than a console error.
+  // (A different book or language remounts the Reader -- the page keys it
+  // by slug and lang -- so there is no earlier book's state to reset here.)
   useEffect(() => {
     let cancelled = false;
-    setManifest(null);
-    setManifestError(false);
-    setPageText(null);
-    pageTextRequestedRef.current = false;
-    hasRestoredPositionRef.current = false;
-
     fetch(manifestUrl(slug, lang))
       .then((res) => {
         if (!res.ok) throw new Error(`manifest ${res.status}`);
@@ -297,18 +312,6 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
     if (openPanel === "search") loadPageText();
   }, [openPanel, loadPageText]);
 
-  // Contents panel: docked beside the book on the side the book starts from
-  // (right for Hebrew, left for English/Russian). Its open/closed choice is
-  // remembered; with no saved choice it starts open on wide screens only.
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(TOC_OPEN_KEY);
-      setTocOpen(saved !== null ? saved === "1" : window.innerWidth >= TOC_DOCK_MIN_WIDTH);
-    } catch {
-      setTocOpen(window.innerWidth >= TOC_DOCK_MIN_WIDTH);
-    }
-  }, []);
-
   const setTocOpenAndSave = useCallback((open: boolean) => {
     setTocOpen(open);
     // Only a docked (wide-screen) choice is remembered; the narrow overlay
@@ -328,10 +331,6 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
     const timer = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 260);
     return () => window.clearTimeout(timer);
   }, [tocOpen]);
-
-  useEffect(() => {
-    setCanFullscreen(Boolean(document.fullscreenEnabled));
-  }, []);
 
   // Fit the reader to the screen: from where it starts down to the bottom
   // of the window, minus the space the site keeps clear at the bottom for

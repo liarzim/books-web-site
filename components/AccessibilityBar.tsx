@@ -114,7 +114,11 @@ export default function AccessibilityBar() {
   // saved theme/font-scale to <html> before first paint, to avoid a
   // flash of the wrong appearance. This just brings React's own state in
   // sync with that after mount, so the panel's controls reflect reality.
+  // A deliberate one-time sync from the DOM after hydration: the write-back
+  // effects below wait for `mounted`, so the saved values are never
+  // overwritten with the server defaults.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFontScale(readFontScale());
     setTheme(readTheme());
     setLocale(readUiLocale());

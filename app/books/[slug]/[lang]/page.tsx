@@ -91,6 +91,7 @@ export default async function BookIssuePage({ params }: PageProps) {
             per-chapter PAGE NUMBER comes from the generated manifest, see
             the ReaderProps.toc comment in Reader.tsx. */}
         <Reader
+          key={`${slug}:${lang}`}
           slug={slug}
           lang={lang}
           dir={dir}

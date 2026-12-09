@@ -1,14 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  DEFAULT_UI_LOCALE,
-  UI_LOCALE_AUTONYMS,
-  UI_LOCALE_CHANGE_EVENT,
-  readUiLocale,
-  type UiLocale,
-} from "@/lib/uiLocale";
+import { UI_LOCALE_AUTONYMS, type UiLocale } from "@/lib/uiLocale";
+import { useUiLocale } from "@/lib/useClientValue";
 import styles from "./CatalogBrowser.module.css";
 
 export interface CatalogBook {
@@ -59,17 +54,10 @@ function languageName(code: string): string {
  * including live switches (UI_LOCALE_CHANGE_EVENT).
  */
 export default function CatalogBrowser({ books }: { books: CatalogBook[] }) {
-  const [locale, setLocale] = useState<UiLocale>(DEFAULT_UI_LOCALE);
+  const locale = useUiLocale();
   const [query, setQuery] = useState("");
   const [language, setLanguage] = useState<string>("all");
   const t = STRINGS[locale];
-
-  useEffect(() => {
-    setLocale(readUiLocale());
-    const onChange = () => setLocale(readUiLocale());
-    window.addEventListener(UI_LOCALE_CHANGE_EVENT, onChange);
-    return () => window.removeEventListener(UI_LOCALE_CHANGE_EVENT, onChange);
-  }, []);
 
   const catalogLanguages = useMemo(
     () => Array.from(new Set(books.flatMap((book) => book.languages))).sort(),
