@@ -170,3 +170,107 @@
   color: var(--ink-muted);
   font-size: 0.85rem !important;
 }
+
+/* "Read as text" / "Back to the book" plus the language pills. */
+.issueActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.viewSwitch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--cat-line, var(--hairline));
+  border-radius: 999px;
+  font-size: 0.85rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.viewSwitch:hover {
+  background: var(--cat-surface);
+}
+
+/* ------------------------------------------------------------ text view */
+
+.textSection {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.5rem 4rem;
+}
+
+.textToc {
+  border: 1px solid var(--cat-line, var(--hairline));
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 2.5rem;
+}
+
+.textToc summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.textToc ol {
+  margin: 0.75rem 0 0;
+  padding-inline-start: 1.25rem;
+  columns: 2 16rem;
+  column-gap: 2rem;
+}
+
+.textToc li {
+  margin: 0.2rem 0;
+  break-inside: avoid;
+}
+
+.textToc a {
+  color: inherit;
+}
+
+.textBody {
+  font-family: var(--font-serif, "Frank Ruhl Libre"), "Noto Serif", Georgia, serif;
+  font-size: 1.15rem;
+  line-height: 1.85;
+}
+
+.textBody h1 {
+  font-size: 1.6em;
+  line-height: 1.3;
+  margin: 3rem 0 1.25rem;
+  scroll-margin-top: 1.5rem;
+}
+
+.textBody h2,
+.textBody h3 {
+  line-height: 1.35;
+  margin: 2rem 0 0.75rem;
+}
+
+.textBody p {
+  margin: 0 0 1em;
+}
+
+.textBody img {
+  max-width: min(100%, 320px);
+  height: auto;
+}
+
+.textIntro {
+  border-inline-start: 3px solid var(--cat-line, var(--hairline));
+  padding-inline-start: 1.1rem;
+  margin-bottom: 2.5rem;
+  color: var(--cat-muted, inherit);
+}
+
+.textIntro h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
+}
+
+.textIntro p {
+  margin: 0 0 0.6rem;
+  line-height: 1.75;
+}

@@ -5,6 +5,8 @@ interface LanguageSwitcherProps {
   slug: string;
   languages: string[];
   current: string;
+  /** Keep the reader on the same view (book or text) when switching. */
+  view?: "book" | "text";
 }
 
 /**
@@ -14,7 +16,7 @@ interface LanguageSwitcherProps {
  * Renders nothing when there's only one language: a switcher with a single,
  * always-active option has nothing to switch to.
  */
-export default function LanguageSwitcher({ slug, languages, current }: LanguageSwitcherProps) {
+export default function LanguageSwitcher({ slug, languages, current, view = "book" }: LanguageSwitcherProps) {
   if (languages.length < 2) return null;
 
   return (
@@ -22,7 +24,7 @@ export default function LanguageSwitcher({ slug, languages, current }: LanguageS
       {languages.map((lang) => (
         <Link
           key={lang}
-          href={`/books/${slug}/${lang}`}
+          href={`/books/${slug}/${lang}${view === "text" ? "/text" : ""}`}
           className={styles.langPill}
           aria-current={lang === current ? "page" : undefined}
         >

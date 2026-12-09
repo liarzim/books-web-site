@@ -1,0 +1,119 @@
+name: Book pages
+
+# The reader shows pre-rendered page images (public/book-pages/<slug>/<lang>/).
+# When a book's Markdown changes on main (by a push or by a save in /admin),
+# this regenerates that book's pages and commits them, so the next deploy
+# shows the new text. It can also be run by hand from the Actions tab.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "content/books/**"
+  # A PR that changes the generator or this workflow does a dry run: it
+  # renders every book and uploads the first pages as an artifact to look
+  # at, without committing anything.
+  pull_request:
+    paths:
+      - "scripts/generate-book-pages.ts"
+      - ".github/workflows/book-pages.yml"
+  workflow_dispatch:
+    inputs:
+      book:
+        description: "Book slug to regenerate, or 'all'"
+        required: true
+        default: all
+
+# One run at a time on main, so two quick saves can't race each other's commits.
+concurrency:
+  group: book-pages-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find the books to regenerate
+        id: books
+        env:
+          BEFORE: ${{ github.event.before }}
+          INPUT_BOOK: ${{ github.event.inputs.book }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            slugs=$(ls content/books)
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "$INPUT_BOOK" = "all" ]; then
+              slugs=$(ls content/books)
+            else
+              slugs="$INPUT_BOOK"
+            fi
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
+               || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+            slugs=$(git diff --name-only HEAD~1 HEAD -- content/books | cut -d/ -f3 | sort -u)
+          else
+            slugs=$(git diff --name-only "$BEFORE" HEAD -- content/books | cut -d/ -f3 | sort -u)
+          fi
+          # Only plain slugs (letters, digits, dashes, underscores).
+          slugs=$(echo "$slugs" | grep -E '^[A-Za-z0-9_-]+$' | tr '\n' ' ')
+          echo "Books: ${slugs:-none}"
+          echo "slugs=$slugs" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.books.outputs.slugs != ''
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+        if: steps.books.outputs.slugs != ''
+
+      - name: Generate pages
+        if: steps.books.outputs.slugs != ''
+        env:
+          SLUGS: ${{ steps.books.outputs.slugs }}
+        run: |
+          for slug in $SLUGS; do
+            if [ -d "content/books/$slug" ]; then
+              npm run book:pages -- "$slug"
+            else
+              echo "content/books/$slug was removed; removing its pages"
+              rm -rf "public/book-pages/$slug"
+            fi
+          done
+
+      - name: Upload sample pages (dry run)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sample-pages
+          path: |
+            public/book-pages/*/*/manifest.json
+            public/book-pages/*/*/page-000*.webp
+            public/book-pages/*/*/page-001*.webp
+
+      - name: Commit the pages
+        if: steps.books.outputs.slugs != '' && github.event_name != 'pull_request'
+        env:
+          SLUGS: ${{ steps.books.outputs.slugs }}
+        run: |
+          git add -A public/book-pages
+          if git diff --cached --quiet; then
+            echo "Pages unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Regenerate book pages: $SLUGS"
+          for attempt in 1 2 3 4; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+          done
+          exit 1

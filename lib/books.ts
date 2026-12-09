@@ -47,6 +47,8 @@ export interface BookMeta extends BookFrontmatter {
 
 export interface Book extends BookMeta {
   contentHtml: string;
+  /** contentHtml without the generated cover page: the text view's body. */
+  bodyHtml: string;
   /**
    * Short fingerprint of contentHtml, computed here (server-side) instead
    * of by the Reader client component. This is what lets Reader.tsx accept
@@ -187,7 +189,7 @@ const INTRODUCTION_HEADINGS: Record<string, string> = {
   ru: "Предисловие",
 };
 
-function introductionHeading(language: string | undefined): string {
+export function introductionHeading(language: string | undefined): string {
   return INTRODUCTION_HEADINGS[language ?? ""] ?? INTRODUCTION_HEADINGS.he;
 }
 
@@ -267,6 +269,7 @@ export async function getBookBySlug(slug: string, lang?: string): Promise<Book |
     ...frontmatter,
     slug,
     contentHtml,
+    bodyHtml,
     contentHash,
   };
 }

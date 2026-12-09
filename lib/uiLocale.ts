@@ -58,7 +58,9 @@ type UiStringKey =
   | "inThisIssueHeading"
   | "noBooks"
   | "featuredKicker"
-  | "startReading";
+  | "startReading"
+  | "readAsText"
+  | "readAsBook";
 
 const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
   en: {
@@ -72,6 +74,8 @@ const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
     noBooks: "No books yet. Check back soon.",
     featuredKicker: "New in the library",
     startReading: "Start reading",
+    readAsText: "Read as text",
+    readAsBook: "Back to the book view",
   },
   he: {
     catalogTitle: "קטלוג",
@@ -84,6 +88,8 @@ const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
     noBooks: "עדיין אין כאן ספרים. כדאי לחזור בקרוב.",
     featuredKicker: "חדש בספרייה",
     startReading: "להתחיל לקרוא",
+    readAsText: "קריאה כטקסט",
+    readAsBook: "חזרה לתצוגת הספר",
   },
   ru: {
     catalogTitle: "Каталог",
@@ -96,6 +102,8 @@ const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
     noBooks: "Книг пока нет. Загляните позже.",
     featuredKicker: "Новое в библиотеке",
     startReading: "Начать читать",
+    readAsText: "Читать как текст",
+    readAsBook: "Вернуться к книге",
   },
 };
 
