@@ -1,62 +1,59 @@
 /* Deliberately compact: the book itself (the Reader below) is the point of
-   this page, so the header must not push it below the fold on a laptop. */
+   this page, so the header must not push it below the fold on a laptop.
+   Styled with the modern catalog tokens (--cat-*, app/globals.css). */
 .issueHero {
-  background: var(--paper);
-  padding: 1rem 1.5rem 0.9rem;
-  border-bottom: 3px solid var(--oxblood);
+  background: var(--cat-bg);
+  color: var(--cat-ink);
+  font-family: var(--font-sans-catalog), system-ui, sans-serif;
+  padding: 0.9rem 1.5rem 0.8rem;
+  border-bottom: 1px solid var(--cat-line);
 }
 
 .issueHeroInner {
-  max-width: 880px;
+  max-width: 1400px;
   margin: 0 auto;
 }
 
 .breadcrumb {
-  font-family: var(--font-mono-editorial), ui-monospace, monospace;
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
-  color: var(--ink-muted);
-  margin-bottom: 0.6rem;
-  display: block;
+  font-size: 0.85rem;
+  color: var(--cat-muted);
+  margin-bottom: 0.45rem;
+  display: inline-block;
   text-decoration: none;
 }
 
 .breadcrumb:hover {
-  color: var(--oxblood);
+  color: var(--cat-accent);
 }
 
 .issueMetaRow {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 1.5rem;
+  align-items: flex-end;
+  gap: 1rem 1.5rem;
   flex-wrap: wrap;
 }
 
 .issueKicker {
-  font-family: var(--font-mono-editorial), ui-monospace, monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--brass);
-  margin-bottom: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--cat-accent);
+  margin-bottom: 0.2rem;
   display: block;
 }
 
 .issueTitle {
-  font-family: var(--font-serif), Georgia, serif;
-  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  font-size: clamp(1.5rem, 3vw, 2rem);
   line-height: 1.15;
-  color: var(--ink);
+  font-weight: 700;
+  color: var(--cat-ink);
   margin: 0;
 }
 
 .issueAuthor {
-  margin-top: 0.3rem;
-  font-family: var(--font-sans-editorial), sans-serif;
-  font-weight: 300;
-  font-size: 1.02rem;
-  color: var(--ink-muted);
+  margin: 0.2rem 0 0;
+  font-size: 0.98rem;
+  color: var(--cat-muted);
 }
 
 .langSwitcher {
@@ -66,25 +63,26 @@
 }
 
 .langPill {
-  font-family: var(--font-mono-editorial), ui-monospace, monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  padding: 0.5rem 0.85rem;
-  border: 1px solid var(--hairline-strong);
-  color: var(--ink-muted);
-  background: var(--paper-2);
+  font-size: 0.82rem;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--cat-line);
+  color: var(--cat-ink);
+  background: var(--cat-bg);
   text-decoration: none;
 }
 
 .langPill:hover {
-  border-color: var(--oxblood);
-  color: var(--oxblood);
+  border-color: var(--cat-accent);
 }
 
 .langPill[aria-current="page"] {
-  background: var(--oxblood);
-  border-color: var(--oxblood);
-  color: var(--oxblood-ink);
+  background: var(--cat-accent-soft);
+  border-color: var(--cat-accent);
+  color: var(--cat-accent);
 }
 
 .issueBody {
@@ -104,7 +102,7 @@
   width: 100%;
   max-width: 1400px;
   margin: 0 auto;
-  padding: 1.5rem 1.5rem 2.5rem;
+  padding: 1rem 1.5rem 2.5rem;
 }
 
 .indexBox {

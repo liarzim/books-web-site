@@ -28,6 +28,16 @@
   --oxblood: #8c3327;
   --oxblood-ink: #f5ece6;
   --brass: #8a6a2e;
+
+  /* "Modern catalog" palette: the home page and the book page header. */
+  --cat-bg: #ffffff;
+  --cat-surface: #f3f5f9;
+  --cat-ink: #15171c;
+  --cat-muted: #5b6170;
+  --cat-line: #e6e8ee;
+  --cat-accent: #1f4fd1;
+  --cat-accent-soft: #eef2fd;
+  --cat-accent-ink: #ffffff;
 }
 
 :root[data-theme="dark"] {
@@ -55,6 +65,15 @@
   --oxblood: var(--accent);
   --oxblood-ink: var(--accent-contrast);
   --brass: var(--accent);
+
+  --cat-bg: var(--bg);
+  --cat-surface: #1d1f24;
+  --cat-ink: var(--fg);
+  --cat-muted: var(--muted);
+  --cat-line: var(--border);
+  --cat-accent: var(--accent);
+  --cat-accent-soft: #1c2740;
+  --cat-accent-ink: var(--accent-contrast);
 }
 
 :root[data-theme="high-contrast"] {
@@ -80,6 +99,15 @@
   --oxblood: var(--accent);
   --oxblood-ink: var(--accent-contrast);
   --brass: var(--accent);
+
+  --cat-bg: var(--bg);
+  --cat-surface: var(--bg);
+  --cat-ink: var(--fg);
+  --cat-muted: var(--fg);
+  --cat-line: var(--border);
+  --cat-accent: var(--accent);
+  --cat-accent-soft: var(--bg);
+  --cat-accent-ink: var(--accent-contrast);
 }
 
 * {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Script from "next/script";
-import { Frank_Ruhl_Libre, Heebo, JetBrains_Mono } from "next/font/google";
+import { Frank_Ruhl_Libre, Heebo, JetBrains_Mono, Rubik } from "next/font/google";
 import AccessibilityBar from "@/components/AccessibilityBar";
 import { DEFAULT_UI_DIR, DEFAULT_UI_LOCALE } from "@/lib/uiLocale";
 import "./globals.css";
@@ -24,6 +24,14 @@ const sansEditorial = Heebo({
   subsets: ["latin", "hebrew"],
   weight: ["300", "400", "500", "700"],
   variable: "--font-sans-editorial",
+  display: "swap",
+});
+// The modern catalog's UI font (home page, book page header). Has Hebrew
+// and Cyrillic, so all three UI languages share one typeface.
+const sansCatalog = Rubik({
+  subsets: ["latin", "hebrew", "cyrillic"],
+  weight: ["400", "500", "700"],
+  variable: "--font-sans-catalog",
   display: "swap",
 });
 const monoEditorial = JetBrains_Mono({
@@ -89,7 +97,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang={DEFAULT_UI_LOCALE}
       dir={DEFAULT_UI_DIR}
       data-ui-locale={DEFAULT_UI_LOCALE}
-      className={`${serif.variable} ${sansEditorial.variable} ${monoEditorial.variable}`}
+      className={`${serif.variable} ${sansEditorial.variable} ${sansCatalog.variable} ${monoEditorial.variable}`}
     >
       <body>
         {/* Runs before hydration so saved theme/text-size apply on first

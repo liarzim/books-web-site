@@ -56,38 +56,46 @@ type UiStringKey =
   | "issueKicker"
   | "breadcrumbAllBooks"
   | "inThisIssueHeading"
-  | "noBooks";
+  | "noBooks"
+  | "featuredKicker"
+  | "startReading";
 
 const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
   en: {
     catalogTitle: "Catalog",
     catalogSubtitle: "Browse the catalog and start reading.",
     adminLink: "Admin",
-    titlesHeading: "Titles",
+    titlesHeading: "All books",
     issueKicker: "Issue · Books Web Site",
     breadcrumbAllBooks: "← All books",
     inThisIssueHeading: "In this issue",
     noBooks: "No books yet. Check back soon.",
+    featuredKicker: "New in the library",
+    startReading: "Start reading",
   },
   he: {
     catalogTitle: "קטלוג",
     catalogSubtitle: "עיינו בקטלוג והתחילו לקרוא.",
     adminLink: "ניהול",
-    titlesHeading: "כותרים",
+    titlesHeading: "כל הספרים",
     issueKicker: "גיליון · Books Web Site",
     breadcrumbAllBooks: "→ כל הספרים",
     inThisIssueHeading: "בגיליון זה",
     noBooks: "עדיין אין כאן ספרים. כדאי לחזור בקרוב.",
+    featuredKicker: "חדש בספרייה",
+    startReading: "להתחיל לקרוא",
   },
   ru: {
     catalogTitle: "Каталог",
     catalogSubtitle: "Просмотрите каталог и начните читать.",
     adminLink: "Админ",
-    titlesHeading: "Книги",
+    titlesHeading: "Все книги",
     issueKicker: "Выпуск · Books Web Site",
     breadcrumbAllBooks: "← Все книги",
     inThisIssueHeading: "В этом выпуске",
     noBooks: "Книг пока нет. Загляните позже.",
+    featuredKicker: "Новое в библиотеке",
+    startReading: "Начать читать",
   },
 };
 
@@ -142,6 +150,15 @@ export function titleCount(n: number): TranslatedStrings {
     en: n === 1 ? "1 title" : `${n} titles`,
     he: `${n} ${n === 1 ? "כותר" : "כותרים"}`,
     ru: `${n} ${["книга", "книги", "книг"][ruPluralIndex(n)]}`,
+  });
+}
+
+/** "1 page" / "241 pages", for the featured book's stats. */
+export function pageCountLabel(n: number): TranslatedStrings {
+  return toTranslated({
+    en: n === 1 ? "1 page" : `${n} pages`,
+    he: n === 1 ? "עמוד אחד" : `${n} עמודים`,
+    ru: `${n} ${["страница", "страницы", "страниц"][ruPluralIndex(n)]}`,
   });
 }
 

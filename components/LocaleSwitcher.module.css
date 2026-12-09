@@ -4,23 +4,24 @@
 }
 
 .pill {
-  font-family: var(--font-mono-editorial), ui-monospace, monospace;
-  font-size: 0.72rem;
-  letter-spacing: 0.05em;
-  padding: 0.55rem 0.85rem;
-  border: 1px solid var(--hairline-strong);
-  background: var(--paper-2);
-  color: var(--ink-muted);
+  font-family: var(--font-sans-catalog), system-ui, sans-serif;
+  font-size: 0.82rem;
+  min-height: 40px;
+  padding: 0 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--cat-line);
+  background: var(--cat-bg);
+  color: var(--cat-ink);
   cursor: pointer;
 }
 
 .pill:hover {
-  border-color: var(--oxblood);
-  color: var(--oxblood);
+  border-color: var(--cat-accent);
 }
 
 .pill[aria-current="true"] {
-  background: var(--oxblood);
-  border-color: var(--oxblood);
-  color: var(--oxblood-ink);
+  background: var(--cat-accent-soft);
+  border-color: var(--cat-accent);
+  color: var(--cat-accent);
+  font-weight: 500;
 }
