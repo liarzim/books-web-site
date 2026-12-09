@@ -1,14 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import Link from "next/link";
 import { readReadingPosition } from "@/lib/preferences";
-import {
-  DEFAULT_UI_LOCALE,
-  UI_LOCALE_CHANGE_EVENT,
-  readUiLocale,
-  type UiLocale,
-} from "@/lib/uiLocale";
+import type { UiLocale } from "@/lib/uiLocale";
+import { useClientValue, useUiLocale } from "@/lib/useClientValue";
 
 const LABEL: Record<UiLocale, (page: number) => string> = {
   he: (page) => `להמשיך מעמוד ${page}`,
@@ -30,17 +26,12 @@ export default function ContinueReading({
   lang: string;
   className?: string;
 }) {
-  const [page, setPage] = useState<number | null>(null);
-  const [locale, setLocale] = useState<UiLocale>(DEFAULT_UI_LOCALE);
-
-  useEffect(() => {
+  const readPage = useCallback(() => {
     const saved = readReadingPosition(`${slug}:${lang}`);
-    setPage(saved !== null && saved > 0 ? saved + 1 : null);
-    setLocale(readUiLocale());
-    const onChange = () => setLocale(readUiLocale());
-    window.addEventListener(UI_LOCALE_CHANGE_EVENT, onChange);
-    return () => window.removeEventListener(UI_LOCALE_CHANGE_EVENT, onChange);
+    return saved !== null && saved > 0 ? saved + 1 : null;
   }, [slug, lang]);
+  const page = useClientValue(readPage, null);
+  const locale = useUiLocale();
 
   if (page === null) return null;
 
