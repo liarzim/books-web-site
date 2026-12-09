@@ -1,6 +1,8 @@
+/* Deliberately compact: the book itself (the Reader below) is the point of
+   this page, so the header must not push it below the fold on a laptop. */
 .issueHero {
   background: var(--paper);
-  padding: 2.75rem 1.5rem 2.25rem;
+  padding: 1rem 1.5rem 0.9rem;
   border-bottom: 3px solid var(--oxblood);
 }
 
@@ -14,7 +16,7 @@
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   color: var(--ink-muted);
-  margin-bottom: 1.6rem;
+  margin-bottom: 0.6rem;
   display: block;
   text-decoration: none;
 }
@@ -37,20 +39,20 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--brass);
-  margin-bottom: 0.7rem;
+  margin-bottom: 0.35rem;
   display: block;
 }
 
 .issueTitle {
   font-family: var(--font-serif), Georgia, serif;
-  font-size: clamp(2rem, 5vw, 2.9rem);
+  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
   line-height: 1.15;
   color: var(--ink);
   margin: 0;
 }
 
 .issueAuthor {
-  margin-top: 0.9rem;
+  margin-top: 0.3rem;
   font-family: var(--font-sans-editorial), sans-serif;
   font-weight: 300;
   font-size: 1.02rem;

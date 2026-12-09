@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getBookLanguages, getDefaultBookLanguage, type BookMeta } from "@/lib/books";
 import { bookDir } from "@/lib/rtl";
+import { i18nProps } from "@/lib/uiLocale";
 import styles from "./BookGrid.module.css";
 
 interface BookGridProps {
@@ -28,9 +29,7 @@ interface BookGridProps {
 export default function BookGrid({ books }: BookGridProps) {
   if (books.length === 0) {
     return (
-      <p className={styles.empty}>
-        No books yet — add a Markdown file to content/books/&lt;slug&gt;/&lt;lang&gt;.md.
-      </p>
+      <p className={styles.empty} {...i18nProps("noBooks")} />
     );
   }
 

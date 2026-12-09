@@ -12,34 +12,57 @@ A Jamstack book catalog built with Next.js (App Router), designed to deploy to V
 
 ## Content model
 
-Each book is one Markdown file in `content/books/`, named `<slug>.md`. The **filename is the routing source of truth** — it's what `/books/<slug>` actually resolves against, even though `slug` also exists as a frontmatter field editors see in the admin form (it's used only to name the file when a book is first created; the field is locked after that, since renaming it wouldn't rename the file or change the live URL).
+Each book is a directory in `content/books/`, with one Markdown file per language: `content/books/<slug>/<lang>.md` (for example `content/books/we/he.md`). The **directory name is the routing source of truth** for the slug, and the file name is the language. The `slug` frontmatter field is only used by the admin editor to name the directory when a book is first created.
 
 ```md
 ---
-title: "Dune"
-author: "Frank Herbert"
-publishedYear: 1965
-coverImage: "/covers/dune.jpg"
-excerpt: "A short teaser shown on the listing page."
-language: "en"
-slug: "dune"
+title: "אנחנו"
+author: "יוסף ליארזי"
+coverImage: "/covers/we.jpg"
+excerpt: "A short teaser shown in the catalog."
+language: "he"
+slug: "we"
+introduction: >
+  Optional foreword, shown boxed on the cover page.
 toc:
-  - label: "Part One"
-    anchor: "part-one"
+  - label: "Chapter 1"
+    anchor: "chapter-1"
 ---
 
-The Markdown body goes here, and becomes the rendered book page content.
+# Chapter 1
+
+The Markdown body. Every top-level `#` heading is a chapter and is matched, in order, with a `toc` entry.
 ```
 
-`toc` is captured as data (an array of `{ label, anchor }` pairs) but isn't rendered anywhere in the UI yet — that's separate follow-up work.
+## Book pages (the reader)
 
-Three sample books are included: `dune.md`, `the-great-gatsby.md`, `dracula.md`.
+The reader on `/books/<slug>/<lang>` is an image flipbook. It does not render the Markdown at request time: it shows pre-generated page images from `public/book-pages/<slug>/<lang>/`:
+
+- `page-0000.webp` … one image per page
+- `manifest.json`: `{ pageCount, chapterPages }` (small; loaded first)
+- `page-text.json`: the text of every page (loaded later, for search and screen readers)
+
+**After adding or editing a book, regenerate its pages and commit them:**
+
+```bash
+npm run book:pages -- <slug>          # all languages of one book
+npm run book:pages -- <slug> <lang>   # one language
+npm run book:pages -- --all           # every book
+```
+
+The script needs Chrome installed (it uses the system Chrome; set `CHROME_PATH` to use another Chromium). A book that has no generated pages yet shows a "not ready" message in the reader.
+
+## Site languages
+
+The site UI is available in Hebrew (default), English and Russian. A visitor's choice is saved in the browser. A book's own language is separate: a Hebrew book always reads right to left, whatever the UI language.
 
 ## Routes
 
-- `/` — landing page
-- `/books` — lists every book found in `content/books`
-- `/books/[slug]` — reads `content/books/<slug>.md` and renders it; pre-rendered at build time for every existing slug via `generateStaticParams` (that's the Jamstack part — these pages ship as static HTML, no server needed per-request)
+- `/`: catalog (home page)
+- `/books`: redirects to `/`
+- `/books/<slug>`: redirects to the book's default language (Hebrew if available)
+- `/books/<slug>/<lang>`: the book page with the reader, pre-rendered at build time for every book and language
+- `/admin`: the editor (see below)
 
 ## Local setup
 
@@ -56,7 +79,7 @@ Push this repo to GitHub/GitLab/Bitbucket and import it in Vercel — no configu
 
 ## Adding a book
 
-Drop a new `<slug>.md` file into `content/books/` with the frontmatter shown above, then rebuild (`npm run build`) or redeploy. It will automatically appear on `/books` and at `/books/<slug>`. Or use the admin editor below instead of editing files by hand.
+Add `content/books/<slug>/<lang>.md` with the frontmatter shown above (or use the admin editor below), run `npm run book:pages -- <slug>`, and commit both the Markdown and the generated `public/book-pages/<slug>/` folder. The book then appears in the catalog and in the reader after the next deploy.
 
 ## Content editing via the admin panel
 

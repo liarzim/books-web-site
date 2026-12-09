@@ -1,5 +1,5 @@
 import type { TocEntry } from "@/lib/books";
-import { chapterCount, i18nProps, moreChaptersNote } from "@/lib/uiLocale";
+import { DEFAULT_UI_DIR, chapterCount, i18nProps, moreChaptersNote } from "@/lib/uiLocale";
 import styles from "./IssueChrome.module.css";
 
 interface IssueIndexPreviewProps {
@@ -29,7 +29,7 @@ export default function IssueIndexPreview({ toc, previewCount = 4 }: IssueIndexP
   const remaining = toc.length - preview.length;
 
   return (
-    <div className={styles.indexBox} dir="ltr" data-ui-dir-root>
+    <div className={styles.indexBox} dir={DEFAULT_UI_DIR} data-ui-dir-root>
       <div className={styles.indexBoxHead}>
         <h2 {...i18nProps("inThisIssueHeading")} />
         <span className={styles.indexBoxMeta} {...chapterCount(toc.length)} />

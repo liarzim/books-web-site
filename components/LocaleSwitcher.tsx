@@ -23,7 +23,7 @@ import styles from "./LocaleSwitcher.module.css";
  * Initial state reads the DOM attribute the blocking bootstrap script (see
  * app/layout.tsx) already set before hydration, not a fresh localStorage
  * read -- so this never lags a tick behind what the page is actually
- * showing. That can differ from what the server rendered (English), which
+ * showing. That can differ from what the server rendered (DEFAULT_UI_LOCALE, Hebrew), which
  * is the expected, intentional case suppressHydrationWarning covers here,
  * the same pattern as AccessibilityBar's saved theme/text-size.
  */

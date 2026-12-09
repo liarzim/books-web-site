@@ -69,7 +69,13 @@ interface ReaderProps {
 interface PageManifest {
   pageCount: number;
   chapterPages: Record<string, number>;
-  pageText: string[];
+  /**
+   * Legacy: older manifests inlined every page's text here, which made the
+   * reader wait for a multi-megabyte download before showing page 1. New
+   * manifests (scripts/generate-book-pages.ts) keep it in a separate
+   * page-text.json that is fetched lazily -- see pageTextUrl below.
+   */
+  pageText?: string[];
 }
 
 // Must match build_page_html.py's PAGE_WIDTH/PAGE_HEIGHT in the generation
@@ -88,6 +94,15 @@ function pageImageUrl(slug: string, lang: string, index: number): string {
 function manifestUrl(slug: string, lang: string): string {
   return `/book-pages/${slug}/${lang}/manifest.json`;
 }
+
+/** Plain text of every page (a JSON string array): the search index and the screen-reader text. */
+function pageTextUrl(slug: string, lang: string): string {
+  return `/book-pages/${slug}/${lang}/page-text.json`;
+}
+
+// How long after the pages appear to start fetching page-text.json in the
+// background, so it never competes with the first page images.
+const PAGE_TEXT_PREFETCH_DELAY_MS = 2500;
 
 // This viewer's own chrome text (toolbar tooltips, panel headers, search
 // placeholder) -- a small, local counterpart to lib/uiLocale.ts's
@@ -123,6 +138,8 @@ const VIEWER_STRINGS = {
     noResults: "No matches found.",
     resultsCount: (n: number) => (n === 1 ? "1 match" : `${n} matches`),
     page: "Page",
+    searchLoading: "Loading the book's text…",
+    pageTextLabel: "Text of the current page",
   },
   he: {
     loading: "מכין עמודים…",
@@ -143,6 +160,8 @@ const VIEWER_STRINGS = {
     noResults: "לא נמצאו התאמות.",
     resultsCount: (n: number) => `${n} תוצאות`,
     page: "עמוד",
+    searchLoading: "טוען את טקסט הספר…",
+    pageTextLabel: "הטקסט של העמוד הנוכחי",
   },
   ru: {
     loading: "Подготовка страниц…",
@@ -163,6 +182,8 @@ const VIEWER_STRINGS = {
     noResults: "Совпадений не найдено.",
     resultsCount: (n: number) => `${n} совпадений`,
     page: "Стр.",
+    searchLoading: "Загрузка текста книги…",
+    pageTextLabel: "Текст текущей страницы",
   },
 } as const;
 
@@ -179,6 +200,8 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   const [openPanel, setOpenPanel] = useState<Panel>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [pageText, setPageText] = useState<string[] | null>(null);
+  const pageTextRequestedRef = useRef(false);
 
   const flipBookRef = useRef<HTMLFlipBook | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -194,6 +217,8 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
     let cancelled = false;
     setManifest(null);
     setManifestError(false);
+    setPageText(null);
+    pageTextRequestedRef.current = false;
     hasRestoredPositionRef.current = false;
 
     fetch(manifestUrl(slug, lang))
@@ -202,7 +227,12 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
         return res.json();
       })
       .then((data: PageManifest) => {
-        if (!cancelled) setManifest(data);
+        if (cancelled) return;
+        setManifest(data);
+        if (Array.isArray(data.pageText)) {
+          pageTextRequestedRef.current = true;
+          setPageText(data.pageText);
+        }
       })
       .catch(() => {
         if (!cancelled) setManifestError(true);
@@ -212,6 +242,33 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
       cancelled = true;
     };
   }, [slug, lang]);
+
+  // page-text.json: fetched once, either when the visitor opens search or a
+  // little after the pages are on screen (for the screen-reader text below),
+  // whichever comes first. A missing file only disables search results.
+  const loadPageText = useCallback(() => {
+    if (pageTextRequestedRef.current) return;
+    pageTextRequestedRef.current = true;
+    fetch(pageTextUrl(slug, lang))
+      .then((res) => {
+        if (!res.ok) throw new Error(`page-text ${res.status}`);
+        return res.json();
+      })
+      .then((data: unknown) => {
+        if (Array.isArray(data)) setPageText(data as string[]);
+      })
+      .catch(() => setPageText([]));
+  }, [slug, lang]);
+
+  useEffect(() => {
+    if (!manifest) return;
+    const timer = window.setTimeout(loadPageText, PAGE_TEXT_PREFETCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [manifest, loadPageText]);
+
+  useEffect(() => {
+    if (openPanel === "search") loadPageText();
+  }, [openPanel, loadPageText]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -453,10 +510,10 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   const hasToc = Boolean(toc && toc.length > 0);
 
   const searchResults = useMemo(() => {
-    if (!manifest || searchQuery.trim().length < 2) return [];
+    if (!pageText || searchQuery.trim().length < 2) return [];
     const needle = searchQuery.trim().toLowerCase();
     const results: { page: number; snippet: string }[] = [];
-    manifest.pageText.forEach((text, index) => {
+    pageText.forEach((text, index) => {
       const haystack = text.toLowerCase();
       const at = haystack.indexOf(needle);
       if (at === -1) return;
@@ -466,7 +523,7 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
       results.push({ page: index, snippet });
     });
     return results.slice(0, 100);
-  }, [manifest, searchQuery]);
+  }, [pageText, searchQuery]);
 
   const handleWrapperKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     // Prevent arrow keys from also scrolling an ancestor page while a panel
@@ -558,7 +615,7 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
               <div key={index} className={styles.page}>
                 <img
                   src={pageImageUrl(slug, lang, index)}
-                  alt=""
+                  alt={`${t.page} ${index + 1}`}
                   className={`${styles.pageImage} ${pageMirrorClass}`}
                   loading={index < 4 ? "eager" : "lazy"}
                   draggable={false}
@@ -577,6 +634,21 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
           <ChevronIcon direction="end" />
         </button>
       </div>
+
+      {/* The pages are images, so screen readers get their text here instead:
+          visually hidden, in the book's own language and direction. Covers
+          the current page and the one facing it in a two-page spread. */}
+      {pageText && (
+        <section className={styles.srOnly} aria-label={t.pageTextLabel} dir={dir} lang={lang}>
+          {[currentPage, currentPage + 1]
+            .filter((index) => index < pageText.length && pageText[index])
+            .map((index) => (
+              <p key={index}>
+                {t.page} {index + 1}: {pageText[index]}
+              </p>
+            ))}
+        </section>
+      )}
 
       {openPanel === "toc" && hasToc && (
         <SidePanel title={t.contents} onClose={() => setOpenPanel(null)} closeLabel={t.close} dir={dir}>
@@ -617,7 +689,10 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
             dir={dir}
             autoFocus
           />
-          {searchQuery.trim().length >= 2 && (
+          {pageText === null && searchQuery.trim().length >= 2 && (
+            <div className={styles.searchMeta}>{t.searchLoading}</div>
+          )}
+          {pageText !== null && searchQuery.trim().length >= 2 && (
             <div className={styles.searchMeta}>
               {searchResults.length > 0 ? t.resultsCount(searchResults.length) : t.noResults}
             </div>

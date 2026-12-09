@@ -18,12 +18,78 @@ import {
   writeTheme,
   type Theme,
 } from "@/lib/preferences";
+import {
+  DEFAULT_UI_LOCALE,
+  UI_LOCALE_CHANGE_EVENT,
+  readUiLocale,
+  type UiLocale,
+} from "@/lib/uiLocale";
 
-const THEME_OPTIONS: { value: Theme; label: string }[] = [
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-  { value: "high-contrast", label: "High contrast" },
-];
+const THEMES: Theme[] = ["light", "dark", "high-contrast"];
+
+// This panel's own chrome text, per UI locale. Client-rendered, so it reads
+// the current locale after mount and follows live switches via
+// UI_LOCALE_CHANGE_EVENT (dispatched by applyUiLocaleToDom).
+const BAR_STRINGS: Record<
+  UiLocale,
+  {
+    themes: Record<Theme, string>;
+    region: string;
+    title: string;
+    close: string;
+    textSize: string;
+    decrease: string;
+    increase: string;
+    resetLabel: string;
+    reset: string;
+    theme: string;
+    toolbar: string;
+    settings: string;
+  }
+> = {
+  he: {
+    themes: { light: "בהיר", dark: "כהה", "high-contrast": "ניגודיות גבוהה" },
+    region: "הגדרות קריאה ונגישות",
+    title: "הגדרות תצוגה",
+    close: "סגירת חלון ההגדרות",
+    textSize: "גודל טקסט",
+    decrease: "הקטנת הטקסט",
+    increase: "הגדלת הטקסט",
+    resetLabel: "איפוס גודל הטקסט",
+    reset: "איפוס",
+    theme: "ערכת צבעים",
+    toolbar: "סרגל קריאה",
+    settings: "הגדרות",
+  },
+  en: {
+    themes: { light: "Light", dark: "Dark", "high-contrast": "High contrast" },
+    region: "Reading and accessibility settings",
+    title: "Display settings",
+    close: "Close settings panel",
+    textSize: "Text size",
+    decrease: "Decrease text size",
+    increase: "Increase text size",
+    resetLabel: "Reset text size to default",
+    reset: "Reset",
+    theme: "Theme",
+    toolbar: "Reading toolbar",
+    settings: "Settings",
+  },
+  ru: {
+    themes: { light: "Светлая", dark: "Тёмная", "high-contrast": "Высокий контраст" },
+    region: "Настройки чтения и доступности",
+    title: "Настройки отображения",
+    close: "Закрыть настройки",
+    textSize: "Размер текста",
+    decrease: "Уменьшить текст",
+    increase: "Увеличить текст",
+    resetLabel: "Сбросить размер текста",
+    reset: "Сброс",
+    theme: "Тема",
+    toolbar: "Панель чтения",
+    settings: "Настройки",
+  },
+};
 
 const PANEL_ID = "accessibility-panel";
 
@@ -32,6 +98,8 @@ export default function AccessibilityBar() {
   const [fontScale, setFontScale] = useState(FONT_SCALE_DEFAULT);
   const [theme, setTheme] = useState<Theme>("light");
   const [mounted, setMounted] = useState(false);
+  const [locale, setLocale] = useState<UiLocale>(DEFAULT_UI_LOCALE);
+  const t = BAR_STRINGS[locale];
 
   const toggleButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -49,7 +117,12 @@ export default function AccessibilityBar() {
   useEffect(() => {
     setFontScale(readFontScale());
     setTheme(readTheme());
+    setLocale(readUiLocale());
     setMounted(true);
+
+    const onLocaleChange = () => setLocale(readUiLocale());
+    window.addEventListener(UI_LOCALE_CHANGE_EVENT, onLocaleChange);
+    return () => window.removeEventListener(UI_LOCALE_CHANGE_EVENT, onLocaleChange);
   }, []);
 
   useEffect(() => {
@@ -112,20 +185,26 @@ export default function AccessibilityBar() {
   // Roving-tabindex radiogroup: Tab reaches the group once, arrow keys
   // move (and select) within it -- the standard WAI-ARIA radio pattern.
   const handleThemeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const currentIndex = THEME_OPTIONS.findIndex((option) => option.value === theme);
+    const currentIndex = THEMES.indexOf(theme);
     let nextIndex: number | null = null;
 
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      nextIndex = (currentIndex + 1) % THEME_OPTIONS.length;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      nextIndex = (currentIndex - 1 + THEME_OPTIONS.length) % THEME_OPTIONS.length;
+    // In RTL the visual "next" option is to the left, so the horizontal
+    // arrow keys swap meaning (WAI-ARIA radio pattern follows reading order).
+    const isRtl = document.documentElement.dir === "rtl";
+    const forwardKey = isRtl ? "ArrowLeft" : "ArrowRight";
+    const backwardKey = isRtl ? "ArrowRight" : "ArrowLeft";
+
+    if (event.key === forwardKey || event.key === "ArrowDown") {
+      nextIndex = (currentIndex + 1) % THEMES.length;
+    } else if (event.key === backwardKey || event.key === "ArrowUp") {
+      nextIndex = (currentIndex - 1 + THEMES.length) % THEMES.length;
     }
 
     if (nextIndex !== null) {
       event.preventDefault();
-      const nextOption = THEME_OPTIONS[nextIndex];
-      selectTheme(nextOption.value);
-      themeButtonRefs.current[nextOption.value]?.focus();
+      const nextTheme = THEMES[nextIndex];
+      selectTheme(nextTheme);
+      themeButtonRefs.current[nextTheme]?.focus();
     }
   };
 
@@ -140,17 +219,17 @@ export default function AccessibilityBar() {
           id={PANEL_ID}
           ref={panelRef}
           role="region"
-          aria-label="Reading and accessibility settings"
+          aria-label={t.region}
           className={styles.panel}
         >
           <div className={styles.panelHeader}>
-            <h2 className={styles.panelTitle}>Display settings</h2>
+            <h2 className={styles.panelTitle}>{t.title}</h2>
             <button
               ref={closeButtonRef}
               type="button"
               className={styles.closeButton}
               onClick={() => setOpen(false)}
-              aria-label="Close settings panel"
+              aria-label={t.close}
             >
               <span aria-hidden="true">&times;</span>
             </button>
@@ -158,14 +237,14 @@ export default function AccessibilityBar() {
 
           <div className={styles.group}>
             <h3 id="font-size-label" className={styles.groupLabel}>
-              Text size
+              {t.textSize}
             </h3>
             <div className={styles.stepper}>
               <button
                 type="button"
                 onClick={decreaseFontScale}
                 disabled={isMinFontScale}
-                aria-label="Decrease text size"
+                aria-label={t.decrease}
               >
                 A&minus;
               </button>
@@ -180,7 +259,7 @@ export default function AccessibilityBar() {
                 type="button"
                 onClick={increaseFontScale}
                 disabled={isMaxFontScale}
-                aria-label="Increase text size"
+                aria-label={t.increase}
               >
                 A&plus;
               </button>
@@ -188,16 +267,16 @@ export default function AccessibilityBar() {
                 type="button"
                 className={styles.resetButton}
                 onClick={resetFontScale}
-                aria-label="Reset text size to default"
+                aria-label={t.resetLabel}
               >
-                Reset
+                {t.reset}
               </button>
             </div>
           </div>
 
           <div className={styles.group}>
             <h3 id="theme-label" className={styles.groupLabel}>
-              Theme
+              {t.theme}
             </h3>
             <div
               role="radiogroup"
@@ -205,7 +284,8 @@ export default function AccessibilityBar() {
               className={styles.radiogroup}
               onKeyDown={handleThemeKeyDown}
             >
-              {THEME_OPTIONS.map((option) => {
+              {THEMES.map((value) => {
+                const option = { value, label: t.themes[value] };
                 const checked = theme === option.value;
                 return (
                   <button
@@ -229,7 +309,7 @@ export default function AccessibilityBar() {
         </div>
       )}
 
-      <div className={styles.bar} role="toolbar" aria-label="Reading toolbar">
+      <div className={styles.bar} role="toolbar" aria-label={t.toolbar}>
         <button
           ref={toggleButtonRef}
           type="button"
@@ -240,7 +320,7 @@ export default function AccessibilityBar() {
           onClick={() => setOpen((value) => !value)}
         >
           <span aria-hidden="true">&#9881;</span>
-          <span>Settings</span>
+          <span>{t.settings}</span>
         </button>
       </div>
     </div>
