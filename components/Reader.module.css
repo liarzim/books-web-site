@@ -675,3 +675,73 @@
     display: none;
   }
 }
+
+/* ------------------------------------------------ link, text view, bookmarks */
+
+.textLink {
+  text-decoration: none;
+}
+
+/* Sits under the top bar; empty (and invisible) until a link is copied. */
+.copiedToast {
+  position: absolute;
+  top: 3.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  font-size: 0.82rem;
+  color: var(--viewer-fg);
+  background: rgba(0, 0, 0, 0.8);
+  border: 1px solid var(--viewer-border);
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  white-space: nowrap;
+}
+
+.copiedToast:empty {
+  display: none;
+}
+
+.bookmarkSection {
+  border-bottom: 1px solid var(--viewer-border);
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.bookmarkHeading {
+  padding: 0.35rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--viewer-accent);
+}
+
+.bookmarkRow {
+  display: flex;
+  align-items: center;
+}
+
+.bookmarkRemove {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  margin-inline-end: 0.5rem;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: var(--viewer-muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.bookmarkRemove:hover {
+  color: var(--viewer-fg);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.topBarActions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}

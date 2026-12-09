@@ -10,6 +10,8 @@ interface IssueHeroProps {
   publishedYear?: number;
   languages: string[];
   currentLang: string;
+  /** Which view this header sits on: it links to the other one. */
+  view?: "book" | "text";
 }
 
 /**
@@ -33,6 +35,7 @@ export default function IssueHero({
   publishedYear,
   languages,
   currentLang,
+  view = "book",
 }: IssueHeroProps) {
   return (
     <header className={styles.issueHero} dir={DEFAULT_UI_DIR} data-ui-dir-root>
@@ -49,7 +52,27 @@ export default function IssueHero({
             </p>
           </div>
 
-          <LanguageSwitcher slug={slug} languages={languages} current={currentLang} />
+          <div className={styles.issueActions}>
+            {view === "book" ? (
+              <Link
+                href={`/books/${slug}/${currentLang}/text`}
+                className={styles.viewSwitch}
+                {...i18nProps("readAsText")}
+              />
+            ) : (
+              <Link
+                href={`/books/${slug}/${currentLang}`}
+                className={styles.viewSwitch}
+                {...i18nProps("readAsBook")}
+              />
+            )}
+            <LanguageSwitcher
+              slug={slug}
+              languages={languages}
+              current={currentLang}
+              view={view}
+            />
+          </div>
         </div>
       </div>
     </header>

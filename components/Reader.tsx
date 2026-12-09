@@ -153,6 +153,12 @@ const VIEWER_STRINGS = {
     pageTextLabel: "Text of the current page",
     showContents: "Show contents",
     hideContents: "Hide contents",
+    copyLink: "Copy a link to this page",
+    linkCopied: "Link copied",
+    addBookmark: "Bookmark this page",
+    removeBookmark: "Remove bookmark",
+    bookmarks: "Bookmarks",
+    readAsText: "Read as text",
   },
   he: {
     loading: "מכין עמודים…",
@@ -177,6 +183,12 @@ const VIEWER_STRINGS = {
     pageTextLabel: "הטקסט של העמוד הנוכחי",
     showContents: "הצגת תוכן העניינים",
     hideContents: "הסתרת תוכן העניינים",
+    copyLink: "העתקת קישור לעמוד הזה",
+    linkCopied: "הקישור הועתק",
+    addBookmark: "הוספת סימנייה לעמוד",
+    removeBookmark: "הסרת הסימנייה",
+    bookmarks: "סימניות",
+    readAsText: "קריאה כטקסט",
   },
   ru: {
     loading: "Подготовка страниц…",
@@ -201,6 +213,12 @@ const VIEWER_STRINGS = {
     pageTextLabel: "Текст текущей страницы",
     showContents: "Показать содержание",
     hideContents: "Скрыть содержание",
+    copyLink: "Скопировать ссылку на эту страницу",
+    linkCopied: "Ссылка скопирована",
+    addBookmark: "Добавить закладку",
+    removeBookmark: "Удалить закладку",
+    bookmarks: "Закладки",
+    readAsText: "Читать как текст",
   },
 } as const;
 
@@ -214,6 +232,28 @@ const TOC_OPEN_KEY = "reader:toc-open";
 // Contents panel: docked beside the book on the side the book starts from
 // (right for Hebrew, left for English/Russian). Its open/closed choice is
 // remembered; with no saved choice it starts open on wide screens only.
+/** The page a link points at: "#page=12" is the 12th page (index 11). */
+function pageFromHash(pageCount: number): number | null {
+  const match = /^#page=(\d+)$/.exec(window.location.hash);
+  if (!match) return null;
+  const index = Number(match[1]) - 1;
+  return index >= 0 && index < pageCount ? index : null;
+}
+
+function bookmarksKey(slug: string, lang: string): string {
+  return `reader:bookmarks:${slug}:${lang}`;
+}
+
+function readBookmarks(slug: string, lang: string): number[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(bookmarksKey(slug, lang)) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((n): n is number => Number.isInteger(n)) : [];
+  } catch {
+    return [];
+  }
+}
+
 function readSavedTocOpen(): boolean {
   try {
     const saved = window.localStorage.getItem(TOC_OPEN_KEY);
@@ -247,6 +287,8 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   const [isLandscape, setIsLandscape] = useState(true);
   const [isTurning, setIsTurning] = useState(false);
   const canFullscreen = useClientValue(() => Boolean(document.fullscreenEnabled), true);
+  const [bookmarks, setBookmarks] = useState<number[]>(() => readBookmarks(slug, lang));
+  const [linkCopied, setLinkCopied] = useState(false);
   const pageTextRequestedRef = useRef(false);
 
   const flipBookRef = useRef<HTMLFlipBook | null>(null);
@@ -593,19 +635,79 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   const handleInit = useCallback(() => {
     if (hasRestoredPositionRef.current || !manifest) return;
     hasRestoredPositionRef.current = true;
+    // A link to a page (#page=N) wins over where this browser left off.
+    const linked = pageFromHash(manifest.pageCount);
     const saved = readReadingPosition(positionKey);
-    if (saved !== null && saved > 0 && saved < manifest.pageCount) {
-      goToPage(saved);
-    }
+    const target =
+      linked ?? (saved !== null && saved > 0 && saved < manifest.pageCount ? saved : null);
+    if (target !== null && target > 0) goToPage(target);
   }, [manifest, positionKey, goToPage]);
 
   const handleFlip = useCallback(
     (index: number) => {
       setCurrentPage(index);
       writeReadingPosition(positionKey, index);
+      // Keep the address pointing at this page, so copying it from the
+      // address bar (or the link button) shares this exact page.
+      const url = index > 0 ? `#page=${index + 1}` : window.location.pathname + window.location.search;
+      window.history.replaceState(window.history.state, "", url);
     },
     [positionKey],
   );
+
+  // Following a #page=N link while the book is already open.
+  useEffect(() => {
+    if (!manifest) return;
+    const onHashChange = () => {
+      const linked = pageFromHash(manifest.pageCount);
+      if (linked !== null) goToPage(linked);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [manifest, goToPage]);
+
+  const toggleBookmark = useCallback(() => {
+    setBookmarks((current) => {
+      const next = current.includes(currentPage)
+        ? current.filter((page) => page !== currentPage)
+        : [...current, currentPage].sort((a, b) => a - b);
+      try {
+        window.localStorage.setItem(bookmarksKey(slug, lang), JSON.stringify(next));
+      } catch {
+        // Storage unavailable: the bookmark lasts only for this visit.
+      }
+      return next;
+    });
+  }, [currentPage, slug, lang]);
+
+  const removeBookmark = useCallback(
+    (page: number) => {
+      setBookmarks((current) => {
+        const next = current.filter((p) => p !== page);
+        try {
+          window.localStorage.setItem(bookmarksKey(slug, lang), JSON.stringify(next));
+        } catch {
+          // See toggleBookmark.
+        }
+        return next;
+      });
+    },
+    [slug, lang],
+  );
+
+  const copyPageLink = useCallback(() => {
+    const url = new URL(window.location.href);
+    url.hash = currentPage > 0 ? `page=${currentPage + 1}` : "";
+    navigator.clipboard
+      ?.writeText(url.toString())
+      .then(() => {
+        setLinkCopied(true);
+        window.setTimeout(() => setLinkCopied(false), 2000);
+      })
+      .catch(() => {
+        // Clipboard blocked: the address bar already holds the same link.
+      });
+  }, [currentPage]);
 
   const toggleFullscreen = useCallback(() => {
     if (!wrapperRef.current) return;
@@ -664,7 +766,11 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
     // Prevent arrow keys from also scrolling an ancestor page while a panel
     // input has focus (e.g. typing in the search box) -- the global
     // keydown listener above already owns page-turning.
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    // Only from text fields: stopping it everywhere also kept the arrows
+    // from turning pages once any reader button had been clicked.
+    const target = event.target as HTMLElement;
+    const inTextField = target.tagName === "INPUT" || target.tagName === "TEXTAREA";
+    if (inTextField && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
       event.stopPropagation();
     }
   };
@@ -738,6 +844,24 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
         <span className={styles.topBarPage} aria-hidden="true">
           {currentPage + 1} / {manifest.pageCount}
         </span>
+        <div className={styles.topBarActions}>
+        <a
+          className={`${styles.searchToggle} ${styles.textLink}`}
+          href={`/books/${slug}/${lang}/text${currentChapter ? `#${currentChapter}` : ""}`}
+          aria-label={t.readAsText}
+          title={t.readAsText}
+        >
+          <TextIcon />
+        </a>
+        <button
+          type="button"
+          className={styles.searchToggle}
+          onClick={copyPageLink}
+          aria-label={t.copyLink}
+          title={t.copyLink}
+        >
+          <LinkIcon />
+        </button>
         <button
           type="button"
           className={styles.searchToggle}
@@ -747,6 +871,10 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
         >
           <SearchIcon />
         </button>
+        </div>
+        <span className={styles.copiedToast} role="status" aria-live="polite">
+          {linkCopied ? t.linkCopied : ""}
+        </span>
       </div>
 
       {/* dir={dir} on this row puts the contents panel on the side the book
@@ -792,7 +920,39 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
                     </svg>
                   </button>
                 </div>
-                <ol className={`${styles.tocList} ${styles.sidePanelBody}`}>
+                <div className={styles.sidePanelBody}>
+                {bookmarks.length > 0 && (
+                  <div className={styles.bookmarkSection}>
+                    <div className={styles.bookmarkHeading}>{t.bookmarks}</div>
+                    <ul className={styles.tocList}>
+                      {bookmarks.map((page) => (
+                        <li key={page} className={styles.bookmarkRow}>
+                          <button
+                            type="button"
+                            className={styles.tocEntry}
+                            onClick={() => {
+                              goToPage(page);
+                              if (window.innerWidth < TOC_DOCK_MIN_WIDTH) setTocOpen(false);
+                            }}
+                          >
+                            <span>
+                              {t.page} {page + 1}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.bookmarkRemove}
+                            onClick={() => removeBookmark(page)}
+                            aria-label={`${t.removeBookmark}: ${t.page} ${page + 1}`}
+                          >
+                            &times;
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <ol className={styles.tocList}>
                   {toc!.map((entry) => {
                     const page = manifest.chapterPages[entry.anchor];
                     return (
@@ -815,6 +975,7 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
                     );
                   })}
                 </ol>
+                </div>
               </div>
             </aside>
           </>
@@ -1059,6 +1220,15 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
           )}
           <button
             type="button"
+            onClick={toggleBookmark}
+            aria-pressed={bookmarks.includes(currentPage)}
+            aria-label={bookmarks.includes(currentPage) ? t.removeBookmark : t.addBookmark}
+            title={bookmarks.includes(currentPage) ? t.removeBookmark : t.addBookmark}
+          >
+            <BookmarkIcon filled={bookmarks.includes(currentPage)} />
+          </button>
+          <button
+            type="button"
             onClick={() => togglePanel("thumbnails")}
             aria-expanded={openPanel === "thumbnails"}
             aria-label={t.thumbnails}
@@ -1155,6 +1325,42 @@ function ListIcon() {
       <line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       <line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
       <line x1="3" y1="15" x2="17" y2="15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function TextIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+      <path d="M5 2.5h7l3 3v12H5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M7.5 9h5M7.5 12h5M7.5 15h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function LinkIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+      <path
+        d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function BookmarkIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+      <path
+        d="M6 3h8a1 1 0 0 1 1 1v13l-5-3.2L5 17V4a1 1 0 0 1 1-1z"
+        fill={filled ? "currentColor" : "none"}
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

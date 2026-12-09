@@ -42,7 +42,9 @@ The reader on `/books/<slug>/<lang>` is an image flipbook. It does not render th
 - `manifest.json`: `{ pageCount, chapterPages }` (small; loaded first)
 - `page-text.json`: the text of every page (loaded later, for search and screen readers)
 
-**After adding or editing a book, regenerate its pages and commit them:**
+**This happens automatically:** when a book's Markdown changes on `main` (a push, or a save in `/admin`), the "Book pages" GitHub Action (`.github/workflows/book-pages.yml`) regenerates that book's pages and commits them, and the next deploy shows them. It can also be run by hand from the Actions tab (a slug, or `all`). A PR that changes the generator does a dry run and uploads sample pages as an artifact.
+
+To do it locally instead:
 
 ```bash
 npm run book:pages -- <slug>          # all languages of one book
@@ -51,6 +53,12 @@ npm run book:pages -- --all           # every book
 ```
 
 The script needs Chrome installed (it uses the system Chrome; set `CHROME_PATH` to use another Chromium). A book that has no generated pages yet shows a "not ready" message in the reader.
+
+Every book also has a plain text view at `/books/<slug>/<lang>/text`, rendered straight from the Markdown, so it is up to date even before the pages are regenerated.
+
+## Analytics
+
+`@vercel/analytics` is included in the layout. It starts collecting page views once Web Analytics is enabled for the project in the Vercel dashboard (Project → Analytics → Enable).
 
 ## Site languages
 

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Script from "next/script";
 import { Frank_Ruhl_Libre, Heebo, JetBrains_Mono, Rubik } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import AccessibilityBar from "@/components/AccessibilityBar";
 import { DEFAULT_UI_DIR, DEFAULT_UI_LOCALE } from "@/lib/uiLocale";
+import { SITE_NAME, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 // Typography for the Phase 2 "issue" redesign (homepage, catalog grid, book
@@ -42,9 +44,17 @@ const monoEditorial = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
-  title: "Books Web Site",
+  metadataBase: new URL(siteUrl()),
+  title: SITE_NAME,
   description: "ספרייה מקוונת: קוראים ספרים ישירות בדפדפן, בעברית, באנגלית וברוסית.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: "ספרייה מקוונת: קוראים ספרים ישירות בדפדפן, בעברית, באנגלית וברוסית.",
+    locale: "he_IL",
+  },
 };
 
 // Keep these key names, and the locale-swap logic, in sync with
@@ -109,6 +119,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
 
         <AccessibilityBar />
+        {/* Page views for Vercel Web Analytics (no cookies). Collects only
+            once Analytics is enabled for the project in the Vercel dashboard. */}
+        <Analytics />
       </body>
     </html>
   );

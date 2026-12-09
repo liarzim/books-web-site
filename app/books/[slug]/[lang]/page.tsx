@@ -5,6 +5,9 @@ import IssueHero from "@/components/IssueHero";
 import { getBookBySlug, getBookLanguages, getBookSlugs } from "@/lib/books";
 import { bookDir } from "@/lib/rtl";
 import styles from "@/components/IssueChrome.module.css";
+import { SITE_NAME } from "@/lib/site";
+
+const OG_LOCALES: Record<string, string> = { he: "he_IL", en: "en_US", ru: "ru_RU" };
 
 type PageParams = { slug: string; lang: string };
 
@@ -29,9 +32,32 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: "Book not found" };
   }
 
+  const languages = Object.fromEntries(
+    getBookLanguages(slug).map((code) => [code, `/books/${slug}/${code}`]),
+  );
+  const description = book.excerpt ?? `${book.title} · ${book.author}`;
+  const images = book.coverImage ? [{ url: book.coverImage, alt: book.title }] : undefined;
+
   return {
-    title: `${book.title} — Books Web Site`,
-    description: book.excerpt,
+    title: `${book.title} · ${book.author} | ${SITE_NAME}`,
+    description,
+    alternates: { canonical: `/books/${slug}/${lang}`, languages },
+    openGraph: {
+      type: "book",
+      siteName: SITE_NAME,
+      title: book.title,
+      description,
+      url: `/books/${slug}/${lang}`,
+      locale: OG_LOCALES[lang] ?? lang,
+      authors: [book.author],
+      images,
+    },
+    twitter: {
+      card: images ? "summary_large_image" : "summary",
+      title: book.title,
+      description,
+      images: images?.map((image) => image.url),
+    },
   };
 }
 
