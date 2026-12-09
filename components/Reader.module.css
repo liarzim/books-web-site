@@ -23,17 +23,15 @@
   color: var(--viewer-fg);
   border-radius: 8px;
   overflow: hidden;
-  /* Was 70vh -- with the hero above still full-size (kept as-is) and the
-     redundant TOC preview box removed, this can claim most of the
-     remaining viewport instead of leaving a visibly small viewer boxed in
-     under a lot of empty dark chrome. Not 100vh: there's still a hero and
-     some page padding above this, so that would overflow the fold. */
-  min-height: 85vh;
+  /* Fallback before the script measures the space left on screen; Reader.tsx
+     then sets an exact height so the whole reader (bars included) fits. */
+  height: calc(100svh - 12rem);
+  min-height: 360px;
   isolation: isolate;
 }
 
 .wrapperFullscreen {
-  min-height: 100vh;
+  height: 100vh;
   border-radius: 0;
 }
 
@@ -165,8 +163,27 @@
   --mirror: -1;
 }
 
+/* react-pageflip sets width: 100% inline; Reader.tsx works out the widest
+   book whose height still fits the stage. */
 .flipBook {
-  background: #050505;
+  width: var(--book-width, 100%) !important;
+  translate: 0 0;
+  transition: translate 420ms ease;
+}
+
+/* A closed book fills only one half of the spread: slide it to the middle. */
+.shiftFront {
+  translate: -25% 0;
+}
+
+.shiftBack {
+  translate: 25% 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flipBook {
+    transition: none;
+  }
 }
 
 .page {
@@ -430,6 +447,12 @@
   border-top: 1px solid var(--viewer-border);
 }
 
+/* The tools group (contents, thumbnails) sits on the side the contents
+   panel opens from: right for Hebrew (source order), left for LTR books. */
+.bottomBar[data-dir="ltr"] {
+  flex-direction: row-reverse;
+}
+
 .bottomBarGroup {
   display: flex;
   align-items: center;
@@ -469,8 +492,18 @@
   padding: 0 0.25rem;
 }
 
+/* Phones: one compact toolbar row at the bottom, within thumb reach.
+   Page turning is by tapping or swiping the page, or the arrows here, so
+   the big side arrows, zoom, first/last and the duplicate page counter and
+   contents button at the top are dropped. */
 @media (max-width: 640px) {
-  .topBarAuthor {
+  .topBar {
+    padding: 0.45rem 0.75rem;
+  }
+
+  .topBarAuthor,
+  .topBarPage,
+  .topBar .tocToggle {
     display: none;
   }
 
@@ -478,18 +511,29 @@
     width: 100%;
   }
 
-  .edgeButton {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
+  .stage {
+    padding: 0.5rem 0.25rem;
   }
 
-  .edgeButtonStart {
-    inset-inline-start: 0.25rem;
+  .edgeButton,
+  .bottomBar .zoomGroup,
+  .bottomBar .jumpButton {
+    display: none;
   }
 
-  .edgeButtonEnd {
-    inset-inline-end: 0.25rem;
+  .bottomBar {
+    flex-wrap: nowrap;
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bottomBar button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .pageIndicator {
+    min-width: 4rem;
+    font-size: 0.9rem;
   }
 }
 
