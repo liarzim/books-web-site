@@ -87,6 +87,16 @@ const PAGE_HEIGHT = 1360;
 
 const ZOOM_STEPS = [1, 1.15, 1.3, 1.5] as const;
 
+// Matches react-pageflip's own switch to one-page (portrait) mode: it goes
+// portrait when its container is narrower than twice minWidth.
+const FLIP_MIN_PAGE_WIDTH = 200;
+// The reader is sized to the screen, but never shorter than this.
+const READER_MIN_HEIGHT = 360;
+// On phones the reader takes the whole screen height (a short scroll past
+// the title brings it fully into view), so the single page can use the full
+// width instead of shrinking to fit under the title.
+const PHONE_MAX_WIDTH = 640;
+
 function pageImageUrl(slug: string, lang: string, index: number): string {
   return `/book-pages/${slug}/${lang}/page-${String(index).padStart(4, "0")}.webp`;
 }
@@ -213,6 +223,11 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   const [searchQuery, setSearchQuery] = useState("");
   const [pageText, setPageText] = useState<string[] | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
+  const [readerHeight, setReaderHeight] = useState<number | null>(null);
+  const [bookWidth, setBookWidth] = useState<number | null>(null);
+  const [isLandscape, setIsLandscape] = useState(true);
+  const [isTurning, setIsTurning] = useState(false);
+  const [canFullscreen, setCanFullscreen] = useState(true);
   const pageTextRequestedRef = useRef(false);
 
   const flipBookRef = useRef<HTMLFlipBook | null>(null);
@@ -313,6 +328,67 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
     const timer = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 260);
     return () => window.clearTimeout(timer);
   }, [tocOpen]);
+
+  useEffect(() => {
+    setCanFullscreen(Boolean(document.fullscreenEnabled));
+  }, []);
+
+  // Fit the reader to the screen: from where it starts down to the bottom
+  // of the window, minus the space the site keeps clear at the bottom for
+  // its fixed settings bar (body padding-bottom).
+  useEffect(() => {
+    if (!manifest) return;
+    const measure = () => {
+      const wrapper = wrapperRef.current;
+      if (!wrapper || document.fullscreenElement) return;
+      const top = wrapper.getBoundingClientRect().top + window.scrollY;
+      const reserved = parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+      const below = window.innerWidth <= PHONE_MAX_WIDTH ? 0 : top;
+      const fits = Math.floor(window.innerHeight - below - reserved - 12);
+      setReaderHeight(Math.max(READER_MIN_HEIGHT, fits));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [manifest]);
+
+  // react-pageflip sizes the book from its container's WIDTH only, so a
+  // wide screen gets a book taller than the screen. Cap the book's width so
+  // that its height fits the space the stage actually has.
+  useEffect(() => {
+    if (!manifest) return;
+    const stage = flipStageRef.current;
+    if (!stage) return;
+    let frame = 0;
+    const fit = () => {
+      const width = stage.clientWidth;
+      const height = stage.clientHeight;
+      if (!width || !height) return;
+      const pageRatio = PAGE_WIDTH / PAGE_HEIGHT;
+      const landscape = width >= FLIP_MIN_PAGE_WIDTH * 2;
+      const byHeight = height * pageRatio * (landscape ? 2 : 1);
+      const next = Math.floor(Math.min(width, byHeight));
+      setBookWidth((current) => (current === next ? current : next));
+    };
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    });
+    observer.observe(stage);
+    fit();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [manifest]);
+
+  // The library only re-measures on window resize; tell it the book's
+  // width changed.
+  useEffect(() => {
+    if (bookWidth === null) return;
+    const timer = window.setTimeout(() => window.dispatchEvent(new Event("resize")), 30);
+    return () => window.clearTimeout(timer);
+  }, [bookWidth]);
 
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -611,12 +687,34 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
   }
 
   const flipMirrorClass = isRtl ? styles.rtlFlip : "";
+
+  // In two-page mode a closed book (front cover, or a back cover that ends
+  // up alone) only fills one half of the spread. Slide it to the middle so
+  // the other half isn't an empty slot; it slides back as the cover is
+  // turned. The shift is applied inside the RTL mirror, so the same class
+  // moves the cover the right way for both directions.
+  const atFrontCover = currentPage === 0;
+  // The last spread: in two-page mode the final index may be the right-hand
+  // page while the library reports the left one, so compare against the
+  // spread, not just the exact last index.
+  const atLastPage = currentPage >= manifest.pageCount - (isLandscape ? 2 : 1);
+  const atLoneBackCover =
+    manifest.pageCount % 2 === 0 && currentPage === manifest.pageCount - 1;
+  const coverShiftClass =
+    isLandscape && !isTurning
+      ? atFrontCover
+        ? styles.shiftFront
+        : atLoneBackCover
+          ? styles.shiftBack
+          : ""
+      : "";
   const pageMirrorClass = isRtl ? styles.rtlPage : "";
 
   return (
     <div
       ref={wrapperRef}
       className={`${styles.wrapper} ${isFullscreen ? styles.wrapperFullscreen : ""}`}
+      style={readerHeight !== null && !isFullscreen ? { height: readerHeight } : undefined}
       dir="ltr"
       onKeyDown={handleWrapperKeyDown}
     >
@@ -638,7 +736,7 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
           <span className={styles.topBarBook}>{title}</span>
           <span className={styles.topBarAuthor}>{author}</span>
         </div>
-        <span className={styles.topBarPage} aria-live="polite">
+        <span className={styles.topBarPage} aria-hidden="true">
           {currentPage + 1} / {manifest.pageCount}
         </span>
         <button
@@ -736,24 +834,36 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
         <div
           ref={flipStageRef}
           className={`${styles.flipStage} ${flipMirrorClass}`}
-          style={{ "--zoom": zoom } as CSSProperties}
+          style={
+            {
+              "--zoom": zoom,
+              ...(bookWidth !== null ? { "--book-width": `${bookWidth}px` } : {}),
+            } as CSSProperties
+          }
         >
           <HTMLFlipBook
             ref={flipBookRef}
             width={PAGE_WIDTH}
             height={PAGE_HEIGHT}
             size="stretch"
-            minWidth={280}
+            minWidth={FLIP_MIN_PAGE_WIDTH}
             maxWidth={1400}
-            minHeight={396}
+            minHeight={Math.round((FLIP_MIN_PAGE_WIDTH * PAGE_HEIGHT) / PAGE_WIDTH)}
             maxHeight={1980}
             showCover
             usePortrait
             mobileScrollSupport
             drawShadow
-            className={styles.flipBook}
+            className={`${styles.flipBook} ${coverShiftClass}`}
             onFlip={(e: { data: number }) => handleFlip(e.data)}
-            onInit={handleInit}
+            onInit={(e: { data: { mode: string } }) => {
+              setIsLandscape(e.data?.mode !== "portrait");
+              handleInit();
+            }}
+            onChangeOrientation={(e: { data: string }) => setIsLandscape(e.data !== "portrait")}
+            onChangeState={(e: { data: string }) =>
+              setIsTurning(e.data === "flipping" || e.data === "user_fold")
+            }
           >
             {Array.from({ length: manifest.pageCount }, (_, index) => (
               <div key={index} className={styles.page}>
@@ -876,8 +986,8 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
         </div>
       )}
 
-      <div className={styles.bottomBar}>
-        <div className={styles.bottomBarGroup}>
+      <div className={styles.bottomBar} data-dir={dir}>
+        <div className={`${styles.bottomBarGroup} ${styles.zoomGroup}`}>
           <button
             type="button"
             onClick={() => setZoomIndex((i) => Math.max(0, i - 1))}
@@ -899,16 +1009,17 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
         <div className={styles.bottomBarGroup}>
           <button
             type="button"
-            onClick={() => goToPage(0)}
-            disabled={currentPage === 0}
-            aria-label={t.firstPage}
+            className={styles.jumpButton}
+            onClick={() => goToPage(isRtl ? manifest.pageCount - 1 : 0)}
+            disabled={isRtl ? atLastPage : currentPage === 0}
+            aria-label={isRtl ? t.lastPage : t.firstPage}
           >
             <ChevronIcon direction="start" double />
           </button>
           <button
             type="button"
             onClick={isRtl ? goNext : goPrev}
-            disabled={currentPage === 0}
+            disabled={isRtl ? atLastPage : currentPage === 0}
             aria-label={isRtl ? t.nextPage : t.prevPage}
           >
             <ChevronIcon direction="start" />
@@ -919,16 +1030,17 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
           <button
             type="button"
             onClick={isRtl ? goPrev : goNext}
-            disabled={currentPage === manifest.pageCount - 1}
+            disabled={isRtl ? currentPage === 0 : atLastPage}
             aria-label={isRtl ? t.prevPage : t.nextPage}
           >
             <ChevronIcon direction="end" />
           </button>
           <button
             type="button"
-            onClick={() => goToPage(manifest.pageCount - 1)}
-            disabled={currentPage === manifest.pageCount - 1}
-            aria-label={t.lastPage}
+            className={styles.jumpButton}
+            onClick={() => goToPage(isRtl ? 0 : manifest.pageCount - 1)}
+            disabled={isRtl ? currentPage === 0 : atLastPage}
+            aria-label={isRtl ? t.firstPage : t.lastPage}
           >
             <ChevronIcon direction="end" double />
           </button>
@@ -954,14 +1066,17 @@ export default function Reader({ slug, lang, dir = "ltr", toc, title, author }: 
           >
             <GridIcon />
           </button>
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            aria-pressed={isFullscreen}
-            aria-label={isFullscreen ? t.exitFullscreen : t.fullscreen}
-          >
-            <FullscreenIcon active={isFullscreen} />
-          </button>
+          {canFullscreen && (
+            <button
+              type="button"
+              className={styles.fullscreenButton}
+              onClick={toggleFullscreen}
+              aria-pressed={isFullscreen}
+              aria-label={isFullscreen ? t.exitFullscreen : t.fullscreen}
+            >
+              <FullscreenIcon active={isFullscreen} />
+            </button>
+          )}
         </div>
       </div>
     </div>
