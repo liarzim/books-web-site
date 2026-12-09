@@ -6,24 +6,28 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "book:pages": "tsx scripts/generate-book-pages.ts"
   },
   "dependencies": {
+    "gray-matter": "^4.0.3",
     "next": "16.3.2",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "gray-matter": "^4.0.3",
+    "react-pageflip": "^2.0.3",
     "remark": "^15.0.1",
-    "remark-html": "^16.0.1",
-    "react-pageflip": "^2.0.3"
+    "remark-html": "^16.0.1"
   },
   "devDependencies": {
-    "typescript": "^5.7.0",
+    "@eslint/eslintrc": "^3",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.3.2",
-    "@eslint/eslintrc": "^3"
+    "playwright-core": "^1.65.2",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.15",
+    "typescript": "^5.7.0"
   }
 }

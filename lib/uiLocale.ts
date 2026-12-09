@@ -22,7 +22,13 @@ export type UiLocale = "he" | "en" | "ru";
 // Display order for the language switcher, per how this was asked for.
 export const UI_LOCALES: UiLocale[] = ["he", "en", "ru"];
 
-export const DEFAULT_UI_LOCALE: UiLocale = "en";
+// Hebrew: the catalog's books (and most of its readers) are Hebrew-first.
+// Everything server-rendered is in this locale; a visitor's saved choice
+// (en/ru) is swapped in by the bootstrap script in app/layout.tsx.
+export const DEFAULT_UI_LOCALE: UiLocale = "he";
+
+/** The `dir` the server renders UI chrome with, before any saved locale applies. */
+export const DEFAULT_UI_DIR: "rtl" | "ltr" = DEFAULT_UI_LOCALE === "he" ? "rtl" : "ltr";
 
 export function isRtlUiLocale(locale: UiLocale): boolean {
   return locale === "he";
@@ -39,6 +45,9 @@ export const UI_LOCALE_AUTONYMS: Record<UiLocale, string> = {
 
 const LOCALE_STORAGE_KEY = "ui:locale";
 
+/** Fired on window after applyUiLocaleToDom, so client components can relabel themselves. */
+export const UI_LOCALE_CHANGE_EVENT = "ui-locale-change";
+
 type UiStringKey =
   | "catalogTitle"
   | "catalogSubtitle"
@@ -46,7 +55,8 @@ type UiStringKey =
   | "titlesHeading"
   | "issueKicker"
   | "breadcrumbAllBooks"
-  | "inThisIssueHeading";
+  | "inThisIssueHeading"
+  | "noBooks";
 
 const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
   en: {
@@ -57,6 +67,7 @@ const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
     issueKicker: "Issue · Books Web Site",
     breadcrumbAllBooks: "← All books",
     inThisIssueHeading: "In this issue",
+    noBooks: "No books yet. Check back soon.",
   },
   he: {
     catalogTitle: "קטלוג",
@@ -64,8 +75,9 @@ const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
     adminLink: "ניהול",
     titlesHeading: "כותרים",
     issueKicker: "גיליון · Books Web Site",
-    breadcrumbAllBooks: "← כל הספרים",
+    breadcrumbAllBooks: "→ כל הספרים",
     inThisIssueHeading: "בגיליון זה",
+    noBooks: "עדיין אין כאן ספרים. כדאי לחזור בקרוב.",
   },
   ru: {
     catalogTitle: "Каталог",
@@ -75,6 +87,7 @@ const UI_STRINGS: Record<UiLocale, Record<UiStringKey, string>> = {
     issueKicker: "Выпуск · Books Web Site",
     breadcrumbAllBooks: "← Все книги",
     inThisIssueHeading: "В этом выпуске",
+    noBooks: "Книг пока нет. Загляните позже.",
   },
 };
 
@@ -192,4 +205,6 @@ export function applyUiLocaleToDom(locale: UiLocale): void {
   document.querySelectorAll<HTMLElement>("[data-ui-dir-root]").forEach((el) => {
     el.setAttribute("dir", isRtlUiLocale(locale) ? "rtl" : "ltr");
   });
+
+  window.dispatchEvent(new Event(UI_LOCALE_CHANGE_EVENT));
 }

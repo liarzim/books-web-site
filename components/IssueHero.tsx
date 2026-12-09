@@ -1,6 +1,6 @@
 import Link from "next/link";
 import LanguageSwitcher from "./LanguageSwitcher";
-import { i18nProps } from "@/lib/uiLocale";
+import { DEFAULT_UI_DIR, i18nProps } from "@/lib/uiLocale";
 import styles from "./IssueChrome.module.css";
 
 interface IssueHeroProps {
@@ -35,7 +35,7 @@ export default function IssueHero({
   currentLang,
 }: IssueHeroProps) {
   return (
-    <header className={styles.issueHero} dir="ltr" data-ui-dir-root>
+    <header className={styles.issueHero} dir={DEFAULT_UI_DIR} data-ui-dir-root>
       <div className={styles.issueHeroInner}>
         <Link href="/" className={styles.breadcrumb} {...i18nProps("breadcrumbAllBooks")} />
 

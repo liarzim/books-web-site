@@ -180,6 +180,17 @@ function escapeHtml(value: string): string {
  * spot in the codebase quietly reintroducing a bug that's fixed
  * everywhere else.
  */
+// The cover page's "Introduction" heading, in the book's own language.
+const INTRODUCTION_HEADINGS: Record<string, string> = {
+  he: "הקדמה",
+  en: "Introduction",
+  ru: "Предисловие",
+};
+
+function introductionHeading(language: string | undefined): string {
+  return INTRODUCTION_HEADINGS[language ?? ""] ?? INTRODUCTION_HEADINGS.he;
+}
+
 function buildCoverPageHtml(meta: BookFrontmatter): string {
   const coverImageHtml = meta.coverImage
     ? `<img src="${escapeHtml(meta.coverImage)}" alt="" style="max-width:80%;max-height:45%;object-fit:contain;margin:0 auto 1.5rem;display:block;border-radius:4px;" />`
@@ -187,7 +198,7 @@ function buildCoverPageHtml(meta: BookFrontmatter): string {
   const yearText = meta.publishedYear ? ` · ${meta.publishedYear}` : "";
 
   const introductionHtml = meta.introduction
-    ? `<h2 style="margin:1.5rem 0 0.5rem;font-size:1.1rem;">${escapeHtml("הקדמה")}</h2>
+    ? `<h2 style="margin:1.5rem 0 0.5rem;font-size:1.1rem;">${escapeHtml(introductionHeading(meta.language))}</h2>
 <div style="border:1px solid var(--border);border-radius:6px;padding:1rem 1.25rem;max-width:32rem;text-align:center;">
 ${meta.introduction
   .split(/\n\s*\n/)

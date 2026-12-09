@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Script from "next/script";
 import { Frank_Ruhl_Libre, Heebo, JetBrains_Mono } from "next/font/google";
 import AccessibilityBar from "@/components/AccessibilityBar";
+import { DEFAULT_UI_DIR, DEFAULT_UI_LOCALE } from "@/lib/uiLocale";
 import "./globals.css";
 
 // Typography for the Phase 2 "issue" redesign (homepage, catalog grid, book
@@ -33,8 +34,9 @@ const monoEditorial = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
   title: "Books Web Site",
-  description: "A Jamstack book catalog built with Next.js",
+  description: "ספרייה מקוונת: קוראים ספרים ישירות בדפדפן, בעברית, באנגלית וברוסית.",
 };
 
 // Keep these key names, and the locale-swap logic, in sync with
@@ -59,7 +61,7 @@ const THEME_BOOTSTRAP_SCRIPT = `
     }
 
     var locale = localStorage.getItem("ui:locale");
-    if (locale === "he" || locale === "ru") {
+    if ((locale === "he" || locale === "en" || locale === "ru") && locale !== "${DEFAULT_UI_LOCALE}") {
       document.documentElement.setAttribute("lang", locale);
       document.documentElement.setAttribute("dir", locale === "he" ? "rtl" : "ltr");
       document.documentElement.setAttribute("data-ui-locale", locale);
@@ -84,8 +86,9 @@ const THEME_BOOTSTRAP_SCRIPT = `
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
-      lang="en"
-      dir="ltr"
+      lang={DEFAULT_UI_LOCALE}
+      dir={DEFAULT_UI_DIR}
+      data-ui-locale={DEFAULT_UI_LOCALE}
       className={`${serif.variable} ${sansEditorial.variable} ${monoEditorial.variable}`}
     >
       <body>
